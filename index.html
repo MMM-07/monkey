@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Polished Essay Checker</title>
+  <style>
+    :root{
+      --bg: #0f1020;
+      --panel:#14162e;
+      --ink:#e7e8f1;
+      --muted:#aeb3d3;
+      --accent:#7c3aed;
+      --accent-2:#06b6d4;
+      --good:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background: radial-gradient(1200px 700px at 20% -10%, #13204a, transparent),
+                                      radial-gradient(1100px 600px at 120% 20%, #2a104a, transparent),
+                                      linear-gradient(135deg, #0a0b19 0%, #0e0f24 100%);
+      color:var(--ink); font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;
+      display:flex; flex-direction:column;
+    }
+    header{
+      position:sticky; top:0; z-index:10; backdrop-filter:saturate(180%) blur(10px);
+      background: linear-gradient(90deg, rgba(124,58,237,.35), rgba(6,182,212,.35));
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .wrap{max-width:1100px; margin-inline:auto; padding:18px 18px}
+    h1{margin:0; font-size: clamp(22px, 2.6vw, 34px); letter-spacing:.2px}
+    .sub{color:var(--muted); font-size:14px}
+
+    main{flex:1;}
+    .grid{display:grid; grid-template-columns: 1.2fr .8fr; gap:18px; align-items:start; padding:18px}
+    .card{background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:18px; box-shadow:var(--shadow)}
+    .card .hd{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.06)}
+    .card .hd h2{margin:0;font-size:16px; letter-spacing:.2px}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+
+    textarea, .render{
+      width:100%; height:420px; resize:vertical; max-height:70vh; min-height:240px; padding:16px; border:0; outline:none; border-radius:0 0 18px 18px;
+      background: #0c0d1c; color:var(--ink); font: 16px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono";
+      border-top:1px solid rgba(255,255,255,.04);
+    }
+    .render{overflow:auto; white-space:pre-wrap}
+
+    .btn{appearance:none; border:1px solid rgba(255,255,255,.13); color:white; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      padding:10px 14px; border-radius:12px; cursor:pointer; transition:.2s transform,.2s box-shadow,.2s background;
+    }
+    .btn:hover{transform:translateY(-1px); box-shadow:0 6px 14px rgba(0,0,0,.25)}
+    .btn.primary{border-color:transparent; background:linear-gradient(90deg, var(--accent), var(--accent-2));}
+    .btn.ghost{background:transparent}
+
+    .pill{font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.15)}
+    .switch{display:inline-grid; grid-template-columns:1fr 1fr; background:#0b0c1a; border:1px solid rgba(255,255,255,.12); border-radius:10px; overflow:hidden}
+    .switch button{padding:8px 12px; border:0; background:transparent; color:var(--muted); cursor:pointer}
+    .switch button.active{color:white; background:linear-gradient(90deg, rgba(124,58,237,.35), rgba(6,182,212,.35))}
+
+    .metrics{display:grid; grid-template-columns: repeat(3,1fr); gap:10px; padding:12px}
+    .metric{background:#0b0c1a; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px}
+    .metric b{display:block; font-size:22px}
+    .metric small{color:var(--muted)}
+
+    .legend{display:flex; flex-wrap:wrap; gap:8px; padding:10px 14px}
+    .legend .key{display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08)}
+    .dot{width:10px; height:10px; border-radius:50%}
+    .dot.bad{background:var(--bad)}
+    .dot.warn{background:var(--warn)}
+    .dot.good{background:var(--good)}
+
+    .issues{max-height:260px; overflow:auto; padding:12px}
+    .issue-row{display:grid; grid-template-columns: 22px 1fr auto; align-items:start; gap:10px; padding:10px; border-radius:12px; background:#0b0c1a; border:1px solid rgba(255,255,255,.08); margin-bottom:10px}
+    .issue-row .badge{width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-weight:bold; font-size:12px; color:#0b0c1a}
+    .badge.bad{background:var(--bad)}
+    .badge.warn{background:var(--warn)}
+    .badge.good{background:var(--good)}
+    .issue-row .msg{color:var(--ink)}
+    .issue-row .msg small{color:var(--muted)}
+
+    mark.bad{background: color-mix(in oklab, var(--bad) 30%, transparent); outline:2px solid color-mix(in oklab, var(--bad) 55%, transparent)}
+    mark.warn{background: color-mix(in oklab, var(--warn) 30%, transparent); outline:2px solid color-mix(in oklab, var(--warn) 55%, transparent)}
+    mark.good{background: color-mix(in oklab, var(--good) 15%, transparent); outline:1px dashed color-mix(in oklab, var(--good) 35%, transparent)}
+
+    footer{padding:12px 18px; color:var(--muted); text-align:center}
+
+    .tip{font-size:12px; color:var(--muted)}
+    .hidden{display:none !important}
+    .row.gap{gap:14px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Polished Essay Checker</h1>
+      <div class="sub">Highlight problems or auto‑correct safe issues. Get counts, readability, and style feedback — fast.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="grid">
+      <!-- LEFT: Editor / Viewer -->
+      <section class="card" aria-labelledby="editorTitle">
+        <div class="hd">
+          <h2 id="editorTitle">Your Essay</h2>
+          <div class="row gap">
+            <div class="switch" role="tablist" aria-label="Mode">
+              <button id="mode-show" class="active" role="tab" aria-selected="true">Show errors</button>
+              <button id="mode-fix" role="tab" aria-selected="false">Correct them</button>
+            </div>
+            <button class="btn primary" id="analyzeBtn">Analyze</button>
+            <button class="btn ghost" id="clearBtn" title="Clear">Clear</button>
+          </div>
+        </div>
+        <textarea id="essay" placeholder="Paste or write your essay here…"></textarea>
+        <div id="render" class="render hidden" aria-live="polite"></div>
+      </section>
+
+      <!-- RIGHT: Insights -->
+      <aside class="card" aria-labelledby="insightsTitle">
+        <div class="hd">
+          <h2 id="insightsTitle">Insights</h2>
+          <div class="row">
+            <button class="btn" id="copyBtn" title="Copy text">Copy</button>
+            <button class="btn" id="downloadBtn" title="Download corrected .txt">Download</button>
+          </div>
+        </div>
+
+        <div class="metrics" id="metrics">
+          <div class="metric"><small>Words</small><b id="m-words">0</b></div>
+          <div class="metric"><small>Sentences</small><b id="m-sentences">0</b></div>
+          <div class="metric"><small>Readability</small><b id="m-grade">—</b><small>Flesch–Kincaid Grade</small></div>
+        </div>
+
+        <div class="legend">
+          <div class="key"><span class="dot bad"></span> Critical</div>
+          <div class="key"><span class="dot warn"></span> Style</div>
+          <div class="key"><span class="dot good"></span> Strength</div>
+          <span class="pill tip">Hover highlights for context</span>
+        </div>
+
+        <div class="issues" id="issues"></div>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    Built for fast offline checks. No data leaves your browser.
+  </footer>
+
+<script>
+// -------------- Utilities --------------
+const $ = sel => document.querySelector(sel);
+const essayEl = $('#essay');
+const renderEl = $('#render');
+const issuesEl = $('#issues');
+const mWords = $('#m-words');
+const mSentences = $('#m-sentences');
+const mGrade = $('#m-grade');
+const modeShowBtn = $('#mode-show');
+const modeFixBtn = $('#mode-fix');
+const analyzeBtn = $('#analyzeBtn');
+const clearBtn = $('#clearBtn');
+const copyBtn = $('#copyBtn');
+const downloadBtn = $('#downloadBtn');
+let currentMode = 'show';
+
+function splitSentences(text){
+  // Keep punctuation; split on . ! ? followed by whitespace/newline
+  return text
+    .replace(/([.!?])(\s+|$)/g, "$1|SPLIT|")
+    .split('|SPLIT|')
+    .filter(Boolean);
+}
+function wordsOf(str){
+  return (str.toLowerCase().match(/\b[\w'’]+\b/g) || []);
+}
+function charCount(str){
+  return str.replace(/\s/g,'').length;
+}
+function fkGrade(sentences, words, syllables){
+  // Flesch–Kincaid Grade Level = 0.39*(words/sentences)+11.8*(syllables/words)-15.59
+  if(sentences===0||words===0||syllables===0) return 0;
+  return 0.39*(words/sentences) + 11.8*(syllables/words) - 15.59;
+}
+function countSyllables(word){
+  word = word.toLowerCase();
+  if(word.length <= 3) return 1;
+  const pattern = /[aeiouy]{1,2}/g;
+  let m = word.match(pattern);
+  let count = m ? m.length : 0;
+  if(/e$/.test(word)) count--;
+  return Math.max(1, count);
+}
+function toTitleCaseFirst(word){
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+// Common, safe auto-fixes
+const safeFixes = [
+  {regex:/\s{2,}/g, replace:' ' , label:'Collapsed multiple spaces'},
+  {regex:/\s*([,;:])\s*/g, replace:'$1 ', label:'Normalized punctuation spacing'},
+  {regex:/\s*([.!?])\s*/g, replace:'$1 ', label:'Normalized sentence spacing'},
+  {regex:/\s*\n\s*/g, replace:'\n', label:'Trimmed line spacing'},
+  {regex:/\bi\b/g, replace:'I', label:'Capitalized pronoun “I”'},
+  {regex:/\bim\b/gi, replace:"I'm", label:'Fixed contraction: im → I\'m'},
+  {regex:/\bdont\b/gi, replace:"don't", label:"Fixed contraction: dont → don't"},
+  {regex:/\bcant\b/gi, replace:"can't", label:"Fixed contraction: cant → can't"},
+  {regex:/\bwont\b/gi, replace:"won't", label:"Fixed contraction: wont → won't"},
+  {regex:/\bshouldnt\b/gi, replace:"shouldn't", label:"Fixed contraction"},
+  {regex:/\bcouldnt\b/gi, replace:"couldn't", label:"Fixed contraction"},
+  {regex:/\bwouldnt\b/gi, replace:"wouldn't", label:"Fixed contraction"},
+  {regex:/\brecieve\b/gi, replace:'receive', label:'Spelling: recieve → receive'},
+  {regex:/\bdefinately\b/gi, replace:'definitely', label:'Spelling: definately → definitely'},
+  {regex:/\bseperate\b/gi, replace:'separate', label:'Spelling: seperate → separate'},
+  {regex:/\boccured\b/gi, replace:'occurred', label:'Spelling: occured → occurred'},
+  {regex:/\balot\b/gi, replace:'a lot', label:'Spelling: alot → a lot'},
+];
+
+// Heuristics for style/grammar flags
+const weasels = ['very','really','just','quite','perhaps','maybe','somewhat','basically','literally','simply','pretty','rather'];
+const cliches = ['at the end of the day','in this day and age','think outside the box','the fact of the matter','hit the ground running','last but not least','better late than never'];
+
+function analyze(text){
+  const issues = [];
+  const sentences = splitSentences(text);
+  const words = wordsOf(text);
+  const syllables = words.reduce((s,w)=>s+countSyllables(w),0);
+  const grade = Math.max(0, fkGrade(sentences.length, words.length, syllables));
+
+  // Repeated words
+  let rep;
+  const repRe = /(\b[\w'’]+\b)\s+\1\b/gi;
+  while((rep = repRe.exec(text))){
+    issues.push({type:'bad', start:rep.index, end:rep.index+rep[0].length, msg:`Repeated word “${rep[1]}”`});
+  }
+
+  // Long sentences
+  let idx = 0;
+  for(const s of sentences){
+    const wc = wordsOf(s).length;
+    if(wc > 30){
+      issues.push({type:'warn', start:idx, end:idx+s.length, msg:`Long sentence (${wc} words). Consider splitting.`});
+    }
+    // Passive voice (simple): be-verb + past participle -ed
+    const pv = /(\b(?:am|is|are|was|were|be|been|being)\b\s+\b\w+ed\b)/i;
+    const m = s.match(pv);
+    if(m){
+      const local = s.indexOf(m[1]);
+      issues.push({type:'warn', start:idx+local, end:idx+local+m[1].length, msg:'Possible passive voice'});
+    }
+    idx += s.length;
+  }
+
+  // Weasel words
+  for(const w of weasels){
+    const re = new RegExp(`\\b${w}\\b`, 'gi');
+    let m;
+    while((m = re.exec(text))){
+      issues.push({type:'warn', start:m.index, end:m.index+m[0].length, msg:`Weak/weasel word “${w}”`});
+    }
+  }
+
+  // Clichés
+  for(const phrase of cliches){
+    const re = new RegExp(phrase.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&'), 'gi');
+    let m;
+    while((m = re.exec(text))){
+      issues.push({type:'warn', start:m.index, end:m.index+m[0].length, msg:`Cliché: “${phrase}”`});
+    }
+  }
+
+  // Sentence case & leading spaces
+  const sentenceStartRe = /(^|[.!?]\s+)([a-z])/g;
+  let sm;
+  while((sm = sentenceStartRe.exec(text))){
+    issues.push({type:'bad', start:sm.index+sm[1].length, end:sm.index+sm[1].length+1, msg:'Lowercase sentence start'});
+  }
+
+  // Double spaces
+  let ds;
+  const dsRe = /\s{2,}/g;
+  while((ds = dsRe.exec(text))){
+    issues.push({type:'bad', start:ds.index, end:ds.index+ds[0].length, msg:'Multiple spaces'});
+  }
+
+  // Basic spelling list (safe)
+  for(const fix of safeFixes.filter(f=>f.label.startsWith('Spelling'))){
+    const re = new RegExp(fix.regex);
+    let m;
+    while((m = re.exec(text))){
+      issues.push({type:'bad', start:m.index, end:m.index+m[0].length, msg:fix.label});
+    }
+  }
+
+  // Strength marker: vivid verbs (simple -ly adverb before verb is warn; here we reward no -ly in sentence > 8 words)
+  for(const s of sentences){
+    if(!/-ly\b/i.test(s) && wordsOf(s).length >= 8){
+      const base = text.indexOf(s);
+      issues.push({type:'good', start:base, end:base + s.length, msg:'Clear sentence — concise & adverb‑light'});
+    }
+  }
+
+  return {issues, sentences, words, grade: Math.round(10*grade)/10};
+}
+
+function applySafeFixes(text){
+  let out = text; let applied = [];
+  for(const f of safeFixes){
+    const before = out;
+    out = out.replace(f.regex, f.replace);
+    if(out !== before) applied.push(f.label);
+  }
+  // Capitalize sentence starts
+  out = out.replace(/(^|[.!?]\s+)([a-z])/g, (m, p1, p2) => `${p1}${p2.toUpperCase()}`);
+  if(!/\n$/.test(out)) out += '';
+  return {text: out.trim(), applied};
+}
+
+function highlight(text, issues){
+  // Build non-overlapping marks; simple strategy: sort and step through
+  const sorted = [...issues].sort((a,b)=> a.start - b.start || b.end - a.end);
+  let out = '';
+  let cursor = 0;
+  for(const it of sorted){
+    if(it.start < cursor) continue; // skip overlaps
+    out += escapeHtml(text.slice(cursor, it.start));
+    const chunk = escapeHtml(text.slice(it.start, it.end));
+    out += `<mark class="${it.type}" title="${escapeHtml(it.msg)}">${chunk}</mark>`;
+    cursor = it.end;
+  }
+  out += escapeHtml(text.slice(cursor));
+  return out;
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+}
+
+function refreshMetrics(text, sentences, words, grade){
+  mWords.textContent = words.length;
+  mSentences.textContent = sentences.length;
+  mGrade.textContent = isFinite(grade) && grade>0 ? grade.toFixed(1) : '—';
+}
+
+function renderIssues(list){
+  issuesEl.innerHTML = '';
+  if(!list.length){
+    issuesEl.innerHTML = '<div class="issue-row"><div class="badge good">✓</div><div class="msg"><b>No issues detected.</b><br><small>These checks are heuristic; always proofread important work.</small></div><div></div></div>';
+    return;
+  }
+  for(const it of list.slice(0,200)){ // cap display
+    const badge = it.type==='bad'? 'bad' : it.type==='warn'? 'warn' : 'good';
+    const icon = it.type==='good' ? '★' : '!';
+    const where = `@${it.start}-${it.end}`;
+    const row = document.createElement('div');
+    row.className = 'issue-row';
+    row.innerHTML = `<div class="badge ${badge}">${icon}</div>
+      <div class="msg"><b>${it.msg}</b><br><small>${where}</small></div>
+      <div class="row"><button class="btn ghost" data-jump="${it.start}">Jump</button></div>`;
+    row.querySelector('[data-jump]').addEventListener('click',()=>{
+      // Try to focus approximate spot inside render
+      const sel = document.getSelection();
+      const range = document.createRange();
+      const node = renderEl.firstChild;
+      if(node){ range.setStart(node, 0); sel.removeAllRanges(); sel.addRange(range); }
+      renderEl.scrollTo({top:0, behavior:'smooth'});
+    });
+    issuesEl.appendChild(row);
+  }
+}
+
+function analyzeFlow(){
+  const text = essayEl.value.trim();
+  const {issues, sentences, words, grade} = analyze(text);
+  refreshMetrics(text, sentences, words, grade);
+  if(currentMode==='show'){
+    const html = highlight(text, issues);
+    renderEl.innerHTML = html;
+    essayEl.classList.add('hidden');
+    renderEl.classList.remove('hidden');
+  } else {
+    const {text: fixed, applied} = applySafeFixes(text);
+    essayEl.value = fixed;
+    essayEl.classList.remove('hidden');
+    renderEl.classList.add('hidden');
+    // re-run to show post-fix metrics and surface remaining style notes
+    const post = analyze(fixed);
+    refreshMetrics(fixed, post.sentences, post.words, post.grade);
+    renderIssues(post.issues);
+    if(applied.length){
+      const info = document.createElement('div');
+      info.className = 'issue-row';
+      info.innerHTML = `<div class="badge good">✓</div><div class="msg"><b>Applied ${applied.length} safe fixes</b><br><small>${applied.join('; ')}</small></div><div></div>`;
+      issuesEl.prepend(info);
+    }
+  }
+  renderIssues(issues);
+}
+
+// -------------- Events --------------
+modeShowBtn.addEventListener('click', ()=>{
+  currentMode='show';
+  modeShowBtn.classList.add('active');
+  modeFixBtn.classList.remove('active');
+  analyzeFlow();
+});
+modeFixBtn.addEventListener('click', ()=>{
+  currentMode='fix';
+  modeFixBtn.classList.add('active');
+  modeShowBtn.classList.remove('active');
+  analyzeFlow();
+});
+
+analyzeBtn.addEventListener('click', analyzeFlow);
+
+clearBtn.addEventListener('click', ()=>{
+  essayEl.value='';
+  renderEl.innerHTML='';
+  renderEl.classList.add('hidden');
+  essayEl.classList.remove('hidden');
+  refreshMetrics('',[],[],0);
+  issuesEl.innerHTML='';
+});
+
+copyBtn.addEventListener('click', async ()=>{
+  const text = currentMode==='show' ? essayEl.value : essayEl.value; // after fix, textarea has corrected text
+  try{ await navigator.clipboard.writeText(text); copyBtn.textContent='Copied!'; setTimeout(()=>copyBtn.textContent='Copy',1000);}catch(e){ alert('Copy failed'); }
+});
+
+function download(filename, text){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'}));
+  a.download = filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+downloadBtn.addEventListener('click', ()=>{
+  const ts = new Date().toISOString().split('T')[0];
+  download(`essay-corrected-${ts}.txt`, essayEl.value);
+});
+
+// Live metrics as you type
+essayEl.addEventListener('input', ()=>{
+  const text = essayEl.value;
+  const s = splitSentences(text);
+  const w = wordsOf(text);
+  const grade = fkGrade(s.length, w.length, w.reduce((sum,t)=>sum+countSyllables(t),0));
+  refreshMetrics(text, s, w, grade);
+});
+
+// Demo content (optional)
+essayEl.value = `in this day and age, we really just need to try and write better. This sentence was written by me and it was intended to be edited. I dont think repeated repeated words help.  This is a very very long sentence that probably should be split into shorter sentences because it contains way too many words for most readers to comfortably parse in a single read without pausing to take a breath.`;
+refreshMetrics(essayEl.value, splitSentences(essayEl.value), wordsOf(essayEl.value), 0);
+</script>
+</body>
+</html>
